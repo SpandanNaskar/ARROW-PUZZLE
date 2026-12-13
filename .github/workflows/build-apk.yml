@@ -19,25 +19,35 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Prepare debug signing config
+      - name: Create default debug keystore if missing
         run: |
-          mkdir -p android/app app
-          if [ -f "app/build.gradle.kts" ]; then
-            python3 -c '
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          python3 -c '
           import pathlib, re
           p = pathlib.Path("app/build.gradle.kts")
-          txt = p.read_text()
-          txt = re.sub(r"signingConfigs\s*\{[\s\S]*?\n\s*\}", "signingConfigs {}", txt)
-          txt = re.sub(r"signingConfig\s*=\s*signingConfigs\.\w+", "", txt)
-          p.write_text(txt)
+          if p.exists():
+              txt = p.read_text()
+              txt = re.sub(r"storeFile\s*=\s*file\([^\)]*\)", "storeFile = file(System.getProperty(\"user.home\") + \"/.android/debug.keystore\")", txt)
+              txt = re.sub(r"storePassword\s*=\s*\"[^\"]*\"", "storePassword = \"android\"", txt)
+              txt = re.sub(r"keyAlias\s*=\s*\"[^\"]*\"", "keyAlias = \"androiddebugkey\"", txt)
+              txt = re.sub(r"keyPassword\s*=\s*\"[^\"]*\"", "keyPassword = \"android\"", txt)
+              p.write_text(txt)
           '
-          fi
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug --rerun-tasks
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
