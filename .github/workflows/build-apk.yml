@@ -19,6 +19,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Prepare debug signing config
+        run: |
+          mkdir -p android/app app
+          if [ -f "app/build.gradle.kts" ]; then
+            python3 -c '
+          import pathlib, re
+          p = pathlib.Path("app/build.gradle.kts")
+          txt = p.read_text()
+          txt = re.sub(r"signingConfigs\s*\{[\s\S]*?\n\s*\}", "signingConfigs {}", txt)
+          txt = re.sub(r"signingConfig\s*=\s*signingConfigs\.\w+", "", txt)
+          p.write_text(txt)
+          '
+          fi
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
